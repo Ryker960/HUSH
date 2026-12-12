@@ -15,10 +15,13 @@
 <script type="module">
 import * as THREE from 'https://esm.sh/three@0.160.0';
 import {joinRoom} from 'https://esm.run/trystero';
+import {GLTFLoader} from 'https://esm.sh/three@0.160.0/examples/jsm/loaders/GLTFLoader.js';
 const $=id=>document.getElementById(id);
 let scene,camera,renderer,rig,room,profile,voiceStream,audioCtx,analyser,micData,me,noise=0,monster,monsterAlert=0,monsterTarget=new THREE.Vector3(),players=new Map(),lastSend=0,playing=false,keys={},yaw=0,pitch=0,velocity=new THREE.Vector3(),moveInput={x:0,y:0},mobileActive=false,localPos=new THREE.Vector3(0,0,4),controllers=[],controllerModels=[],lastFrame=0;
 const appId='ryker960/hush-multiplayer-horror-v1';
 const mat=(color,roughness=1)=>new THREE.MeshStandardMaterial({color,roughness});
+const gltfLoader=new GLTFLoader();
+function loadAssetInto(group,url,targetSize){gltfLoader.load(url,gltf=>{const model=gltf.scene;const box=new THREE.Box3().setFromObject(model);const size=box.getSize(new THREE.Vector3());const center=box.getCenter(new THREE.Vector3());const scale=targetSize/(Math.max(size.x,size.y,size.z)||1);model.scale.setScalar(scale);model.position.set(-center.x*scale,-box.min.y*scale,-center.z*scale);for(const child of [...group.children])if(!child.userData.keepAsOverlay)group.remove(child);group.add(model);group.userData.loaded=true;},undefined,error=>console.warn('Optional HUSH model not loaded:',url,error));}
 function showWarning(t){$('warning').textContent=t;$('warning').style.display='block';setTimeout(()=>$('warning').style.display='none',4500)}
 function makeWorld(){
  scene=new THREE.Scene();scene.background=new THREE.Color(0x050906);scene.fog=new THREE.FogExp2(0x08100b,.035);
@@ -36,14 +39,13 @@ function makeWorld(){
  const spot=new THREE.SpotLight(0xe1edda,45,24,Math.PI/7,.45,1.2);spot.position.set(0,1.5,0);spot.target.position.set(0,1.1,-5);rig.add(spot,spot.target);
  // Monster: tall, pale silhouette with glowing eyes.
  monster=new THREE.Group();const dark=mat(0x111411),skin=mat(0x59635a);const torso=new THREE.Mesh(new THREE.CapsuleGeometry(.38,.9,4,8),dark);torso.position.y=1.5;monster.add(torso);const head=new THREE.Mesh(new THREE.SphereGeometry(.32,12,10),skin);head.position.y=2.35;monster.add(head);for(const x of [-.13,.13]){const eye=new THREE.Mesh(new THREE.SphereGeometry(.045,8,8),new THREE.MeshBasicMaterial({color:0xd8e9c5}));eye.position.set(x,2.39,-.28);monster.add(eye)}for(const x of [-.48,.48]){const arm=new THREE.Mesh(new THREE.CapsuleGeometry(.12,.9,3,6),dark);arm.position.set(x,1.55,0);arm.rotation.z=x*.5;monster.add(arm)}monster.position.set(0,0,-23);scene.add(monster);monsterTarget.copy(monster.position);
- // Mission objects: a child's backpack, the hiding child, and the escape vehicle.
- backpack=new THREE.Group();const bag=new THREE.Mesh(new THREE.BoxGeometry(.65,.75,.3),mat(0x8b342d));bag.position.y=.42;backpack.add(bag);const strap=new THREE.Mesh(new THREE.BoxGeometry(.72,.09,.34),mat(0x33251e));strap.position.y=.7;backpack.add(strap);backpack.position.set(-8.3,.05,-7);scene.add(backpack);
- child=new THREE.Group();const kidBody=new THREE.Mesh(new THREE.CapsuleGeometry(.22,.55,4,8),mat(0x8b9c9b));kidBody.position.y=.55;child.add(kidBody);const kidHead=new THREE.Mesh(new THREE.SphereGeometry(.2,12,10),mat(0xc5a58b));kidHead.position.y=1.05;child.add(kidHead);child.position.set(10,0,-17);child.visible=false;scene.add(child);
- escapeVan=new THREE.Group();const vanBody=new THREE.Mesh(new THREE.BoxGeometry(2.8,1.25,4.6),mat(0x9ca99b));vanBody.position.y=.9;escapeVan.add(vanBody);const vanCab=new THREE.Mesh(new THREE.BoxGeometry(2.55,.9,1.7),mat(0x43534a));vanCab.position.set(0,1.85,.65);escapeVan.add(vanCab);for(const x of [-1,1])for(const z of [-1.45,1.45]){const wheel=new THREE.Mesh(new THREE.CylinderGeometry(.34,.34,.2,12),mat(0x101211));wheel.rotation.z=Math.PI/2;wheel.position.set(x*1.42,.42,z);escapeVan.add(wheel)}escapeVan.position.set(0,0,10);escapeVan.visible=false;const glow=new THREE.Mesh(new THREE.TorusGeometry(2.2,.07,8,32),new THREE.MeshBasicMaterial({color:0x9ed6a8,transparent:true,opacity:.7}));glow.rotation.x=Math.PI/2;glow.position.y=.08;escapeVan.add(glow);escapeVan.userData.glow=glow;scene.add(escapeVan);
+ // Mission objects: the abandoned backpack clue and the rescue van.
+ backpack=new THREE.Group();const bag=new THREE.Mesh(new THREE.BoxGeometry(.65,.75,.3),mat(0x8b342d));bag.position.y=.42;backpack.add(bag);const strap=new THREE.Mesh(new THREE.BoxGeometry(.72,.09,.34),mat(0x33251e));strap.position.y=.7;backpack.add(strap);backpack.position.set(-8.3,.05,-7);scene.add(backpack);loadAssetInto(backpack,'./assets/backpack.glb',.9);
+ escapeVan=new THREE.Group();const vanBody=new THREE.Mesh(new THREE.BoxGeometry(2.8,1.25,4.6),mat(0x9ca99b));vanBody.position.y=.9;escapeVan.add(vanBody);const vanCab=new THREE.Mesh(new THREE.BoxGeometry(2.55,.9,1.7),mat(0x43534a));vanCab.position.set(0,1.85,.65);escapeVan.add(vanCab);for(const x of [-1,1])for(const z of [-1.45,1.45]){const wheel=new THREE.Mesh(new THREE.CylinderGeometry(.34,.34,.2,12),mat(0x101211));wheel.rotation.z=Math.PI/2;wheel.position.set(x*1.42,.42,z);escapeVan.add(wheel)}escapeVan.position.set(0,0,10);escapeVan.visible=true;const glow=new THREE.Mesh(new THREE.TorusGeometry(2.2,.07,8,32),new THREE.MeshBasicMaterial({color:0x9ed6a8,transparent:true,opacity:.7}));glow.rotation.x=Math.PI/2;glow.position.y=.08;glow.userData.keepAsOverlay=true;escapeVan.add(glow);escapeVan.userData.glow=glow;scene.add(escapeVan);loadAssetInto(escapeVan,'./assets/psx_lo-fi_van.glb',4.8);
  // Temporary pickup props; these can be replaced with the user's custom models later.
  keyPickup=new THREE.Group();const keyRing=new THREE.Mesh(new THREE.TorusGeometry(.17,.045,8,16),mat(0xd6bd68));keyPickup.add(keyRing);const keyStem=new THREE.Mesh(new THREE.BoxGeometry(.42,.07,.07),mat(0xd6bd68));keyStem.position.x=.25;keyPickup.add(keyStem);keyPickup.position.set(10,.65,-7);scene.add(keyPickup);
  fuelPickup=new THREE.Group();const fuelCan=new THREE.Mesh(new THREE.BoxGeometry(.65,.9,.38),mat(0x9a3d32));fuelCan.position.y=.45;fuelPickup.add(fuelCan);const fuelHandle=new THREE.Mesh(new THREE.BoxGeometry(.28,.16,.12),mat(0x222722));fuelHandle.position.set(0,1,.02);fuelPickup.add(fuelHandle);fuelPickup.position.set(-11,0,-27);scene.add(fuelPickup);
- $('mission').style.display='block';
+ $('mission').style.display='block';$('mission').querySelector('strong').textContent='MISSION 1: GET OUT ALIVE';
  for(let i=0;i<2;i++){const c=renderer.xr.getController(i);c.addEventListener('connected',e=>{c.userData.gamepad=e.data.gamepad});c.addEventListener('disconnected',()=>c.userData.gamepad=null);rig.add(c);controllers.push(c)}
  window.addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
  renderer.setAnimationLoop(tick);
@@ -72,19 +74,18 @@ $('join').addEventListener('click',joinGame);
 $('quick').addEventListener('click',()=>{$('status').textContent='Share the same room code with friends. Use a headset for voice chat. Your mic level is shared with the lobby; loud sounds attract the creature. WASD / arrows move on PC, joystick in VR, or the touch pad on mobile.'});
 $('enterVR').addEventListener('click',async()=>{try{if(!navigator.xr)throw Error('WebXR is not available in this browser. Open the game in Quest Browser.');await renderer.xr.setSession(await navigator.xr.requestSession('immersive-vr',{optionalFeatures:['local-floor']}))}catch(e){showWarning(e.message)}});
 window.addEventListener('keydown',e=>{keys[e.key.toLowerCase()]=true});window.addEventListener('keyup',e=>{keys[e.key.toLowerCase()]=false});
-let dragging=false,lastX=0,lastY=0,missionStep=0,backpack,child,escapeVan,keyPickup,fuelPickup,objectiveMarker,childFollowing=false,missionComplete=false,keyFound=false,fuelFound=false,engineStarted=false,escapeDeadline=0;rendererPointer();
+let dragging=false,lastX=0,lastY=0,missionStep=0,backpack,escapeVan,keyPickup,fuelPickup,objectiveMarker,missionComplete=false,keyFound=false,fuelFound=false,engineStarted=false,escapeDeadline=0;rendererPointer();
 function rendererPointer(){document.addEventListener('pointerdown',e=>{if(playing&&!renderer.xr.isPresenting){dragging=true;lastX=e.clientX;lastY=e.clientY}});document.addEventListener('pointerup',()=>dragging=false);document.addEventListener('pointermove',e=>{if(!dragging)return;yaw-=(e.clientX-lastX)*.004;pitch=Math.max(-1.1,Math.min(1.1,pitch-(e.clientY-lastY)*.003));lastX=e.clientX;lastY=e.clientY})}
 const stick=$('stick'),nub=$('nub');stick.addEventListener('pointerdown',e=>{mobileActive=true;stick.setPointerCapture(e.pointerId);moveStick(e)});stick.addEventListener('pointermove',e=>{if(mobileActive)moveStick(e)});stick.addEventListener('pointerup',()=>{mobileActive=false;moveInput={x:0,y:0};nub.style.transform='translate(0,0)'});stick.addEventListener('pointercancel',()=>{mobileActive=false;moveInput={x:0,y:0};nub.style.transform='translate(0,0)'});function moveStick(e){const r=stick.getBoundingClientRect(),dx=e.clientX-(r.left+r.width/2),dy=e.clientY-(r.top+r.height/2),len=Math.hypot(dx,dy),s=Math.min(1,48/(len||1));moveInput={x:dx*s/48,y:dy*s/48};nub.style.transform='translate('+dx*s+'px,'+dy*s+'px)'}
 $('jump').addEventListener('pointerdown',()=>{velocity.y=5});
  function interactMission(){
- if(missionStep===0&&backpack&&localPos.distanceTo(backpack.position)<2.7){missionStep=1;backpack.visible=false;child.visible=true;showWarning('You found a backpack. Someone is hiding nearby.')}
- else if(missionStep===1&&child&&localPos.distanceTo(child.position)<2.7){missionStep=2;childFollowing=true;escapeVan.visible=true;showWarning('You found the child! Find the van keys and a fuel can.')}
+ if(missionStep===0&&backpack&&localPos.distanceTo(backpack.position)<2.7){missionStep=2;backpack.visible=false;showWarning('An abandoned backpack... someone was here. Find the van keys and fuel.')}
  else if(missionStep===2&&keyPickup.visible&&localPos.distanceTo(keyPickup.position)<2.7){keyFound=true;keyPickup.visible=false;showWarning('You found the van keys! Now find fuel.')}
  else if(missionStep===2&&fuelPickup.visible&&localPos.distanceTo(fuelPickup.position)<2.7){fuelFound=true;fuelPickup.visible=false;showWarning('Fuel collected! Get back to the van.')}
- else if(missionStep===2&&keyFound&&fuelFound&&localPos.distanceTo(escapeVan.position)<3.2&&!engineStarted){engineStarted=true;missionStep=3;escapeDeadline=Date.now()+30000;monsterAlert=1;monsterTarget.copy(escapeVan.position);showWarning('THE ENGINE IS LOUD! Everyone get inside the van!')}
+ else if(missionStep===2&&keyFound&&fuelFound&&localPos.distanceTo(escapeVan.position)<3.2&&!engineStarted){engineStarted=true;missionStep=3;escapeDeadline=Date.now()+30000;monsterAlert=1;monsterTarget.copy(escapeVan.position);showWarning('THE ENGINE IS LOUD! Everyone get to the van!')}
  else if(missionStep===3&&escapeVan&&localPos.distanceTo(escapeVan.position)<4.5){
   const teamReady=[...players.values()].every(p=>Math.hypot((p.data?.x||0)-escapeVan.position.x,(p.data?.z||0)-escapeVan.position.z)<4.5);
-  if(teamReady){missionStep=4;childFollowing=false;missionComplete=true;showWarning('MISSION COMPLETE! Your team escaped with the child.')}
+  if(teamReady){missionStep=4;childFollowing=false;missionComplete=true;showWarning('MISSION COMPLETE! Your team escaped the neighborhood.')}
   else showWarning('WAIT FOR YOUR TEAM! Everyone must reach the van.');
  }
 } 
@@ -105,23 +106,19 @@ function tick(time){
  if(loudest>.085){monsterAlert=Math.min(1,monsterAlert+dt*1.3);monsterTarget.set(localPos.x,0,localPos.z);for(const p of players.values())if((p.data?.noise||0)>.085){monsterTarget.set(p.data.x||0,0,p.data.z||0);break}}else monsterAlert=Math.max(0,monsterAlert-dt*.22);
  const dist=monster.position.distanceTo(monsterTarget);if(monsterAlert>.08&&dist>.9){const v=monsterTarget.clone().sub(monster.position).normalize();monster.position.addScaledVector(v,dt*(1.2+monsterAlert*2.4));monster.lookAt(monsterTarget.x,1.2,monsterTarget.z)}else if(monsterAlert<.1){monster.position.x+=Math.sin(time*.0004)*dt*.2;monster.position.z+=Math.cos(time*.0003)*dt*.2}
  const near=monster.position.distanceTo(localPos)<2.2;$('centerMsg').textContent=near?'IT FOUND YOU. RUN.':monsterAlert>.4?'IT HEARD SOMETHING...':'STAY QUIET';$('centerMsg').style.color=near?'#ff8b80':'#d8e3d9';
- // Mission 1: search the house, find the child, then reach the rescue van.
- const cluePos=new THREE.Vector3(-8.3,0,-7),childPos=new THREE.Vector3(10,0,-17),vanPos=new THREE.Vector3(0,0,10);
- if(missionStep===0){$('objective').textContent='1/4  Find the abandoned house and search for the child’s backpack.'}
- if(missionStep===1){$('objective').textContent='2/4  Follow the clues and find the missing child.'}
- if(missionStep===2){$('objective').textContent='3/5  Find the van keys ('+(keyFound?'FOUND':'MISSING')+') and fuel ('+(fuelFound?'FOUND':'MISSING')+'), then return to the van.'}
- if(missionStep===3){$('objective').textContent='4/5  ENGINE RUNNING! Get your whole team into the van. '+Math.max(0,Math.ceil((escapeDeadline-Date.now())/1000))+'s'}
- if(missionStep===4){$('objective').textContent='5/5  MISSION COMPLETE — Your team escaped the neighborhood.'}
+ // Mission 1: investigate the abandoned backpack, prepare the van, and escape.
+ if(missionStep===0){$('objective').textContent='1/4  Investigate the abandoned backpack clue.'}
+ if(missionStep===2){$('objective').textContent='2/4  Find the van keys ('+(keyFound?'FOUND':'MISSING')+') and fuel ('+(fuelFound?'FOUND':'MISSING')+'), then return to the van.'}
+ if(missionStep===3){$('objective').textContent='3/4  THE ENGINE IS LOUD! Get your whole team to the van. '+Math.max(0,Math.ceil((escapeDeadline-Date.now())/1000))+'s'}
+ if(missionStep===4){$('objective').textContent='4/4  MISSION COMPLETE — You escaped the neighborhood.'}
  let target=null,label='';
- if(missionStep===0){target=backpack;label='SEARCH BACKPACK'}
- else if(missionStep===1){target=child;label='RESCUE CHILD'}
+ if(missionStep===0){target=backpack;label='INVESTIGATE BACKPACK'}
  else if(missionStep===2&&!keyFound){target=keyPickup;label='PICK UP KEYS'}
  else if(missionStep===2&&keyFound&&!fuelFound){target=fuelPickup;label='PICK UP FUEL'}
  else if(missionStep===2&&keyFound&&fuelFound){target=escapeVan;label='START ENGINE'}
- else if(missionStep===3){target=escapeVan;label='GET IN / ESCAPE'}
+ else if(missionStep===3){target=escapeVan;label='GET TO THE VAN'}
  let canInteract=target&&target.visible&&localPos.distanceTo(target.position)<2.7;
  $('interact').style.display=canInteract?'block':'none';$('interact').textContent=label;
- if(childFollowing&&child){const follow=new THREE.Vector3(localPos.x+Math.sin(yaw)*1.2,0,localPos.z+Math.cos(yaw)*1.2);child.position.lerp(follow,Math.min(1,dt*2.5))}
  if((missionStep===2||missionStep===3)&&escapeVan){escapeVan.userData.glow.material.opacity=.45+Math.sin(time*.004)*.25}
  if(missionStep===3&&Date.now()>escapeDeadline){missionStep=2;engineStarted=false;showWarning('The van stalled! Restart it and hurry.')}
  renderer.render(scene,camera)
