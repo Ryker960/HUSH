@@ -11,7 +11,7 @@
 <body>
 <div id="menu"><div id="panel"><h1>HUSH</h1><p id="sub">THE QUIETER YOU ARE, THE LONGER YOU LIVE</p><input id="playerName" maxlength="16" placeholder="Your player name" value="Survivor"><input id="roomCode" maxlength="24" placeholder="Room code (share with friends)" value="forest-01"><button id="join">JOIN MULTIPLAYER</button><button id="quick" class="secondary">HOW TO PLAY</button><div id="status">Create a room or enter the same room code as your friends.</div><p id="hint">Microphone access is used for proximity voice chat and to measure noise. Use headphones. Small peer-to-peer rooms; no account required.</p></div></div>
 <div id="hud"><div id="top"><div><div id="roomLabel">ROOM</div><div id="noiseWrap"><div id="noise"></div></div><div id="noiseText">MIC: WAITING</div></div><div id="alive">SURVIVE</div></div><div id="centerMsg">STAY QUIET</div><div id="cross"></div><div id="roster"></div></div>
-<div id="mission" style="display:none"><strong>MISSION 1: THE MISSING CHILD</strong><span id="objective">Find the abandoned house and search for clues.</span></div><button id="interact">INTERACT</button><div id="mobile"><div id="stick"><div id="nub"></div></div><button id="jump">JUMP</button></div><button id="enterVR">ENTER VR</button><div id="warning"></div>
+<div id="mission" style="display:none"><strong>MISSION 1: GET OUT ALIVE</strong><span id="objective">Find the abandoned house and search for clues.</span></div><button id="interact">INTERACT</button><div id="mobile"><div id="stick"><div id="nub"></div></div><button id="jump">JUMP</button></div><button id="enterVR">ENTER VR</button><div id="warning"></div>
 <script type="module">
 import * as THREE from 'https://esm.sh/three@0.160.0';
 import {joinRoom} from 'https://esm.run/trystero';
@@ -85,7 +85,7 @@ $('jump').addEventListener('pointerdown',()=>{velocity.y=5});
  else if(missionStep===2&&keyFound&&fuelFound&&localPos.distanceTo(escapeVan.position)<3.2&&!engineStarted){engineStarted=true;missionStep=3;escapeDeadline=Date.now()+30000;monsterAlert=1;monsterTarget.copy(escapeVan.position);showWarning('THE ENGINE IS LOUD! Everyone get to the van!')}
  else if(missionStep===3&&escapeVan&&localPos.distanceTo(escapeVan.position)<4.5){
   const teamReady=[...players.values()].every(p=>Math.hypot((p.data?.x||0)-escapeVan.position.x,(p.data?.z||0)-escapeVan.position.z)<4.5);
-  if(teamReady){missionStep=4;childFollowing=false;missionComplete=true;showWarning('MISSION COMPLETE! Your team escaped the neighborhood.')}
+  if(teamReady){missionStep=4;missionComplete=true;showWarning('MISSION COMPLETE! Your team escaped the neighborhood.')}
   else showWarning('WAIT FOR YOUR TEAM! Everyone must reach the van.');
  }
 } 
